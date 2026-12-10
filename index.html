@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      window.addEventListener(
+        'error',
+        function (event) {
+          var src = event && event.filename ? String(event.filename) : '';
+          if (
+            src.indexOf('chrome-extension://') === 0 ||
+            src.indexOf('moz-extension://') === 0 ||
+            src.indexOf('safari-extension://') === 0
+          ) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        },
+        true
+      );
+    </script>
+    <title>Md Belal Hossain — IT Executive (MIS), Network Engineer & Full-Stack Developer</title>
+    <meta
+      name="description"
+      content="Portfolio of Md Belal Hossain: IT Executive (MIS), MikroTik & Cisco OLT Network Engineer, Windows Server Administrator, and Full-Stack Interactive Developer."
+    />
+    <meta property="og:title" content="Md Belal Hossain — IT Executive (MIS), Network Engineer & Full-Stack Developer" />
+    <meta
+      property="og:description"
+      content="3+ years managing enterprise IT infrastructure, 24/7 ISP NOC operations, MikroTik/Cisco networks, and full-stack interactive platforms."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      type="image/png"
+      href="/assets/aistudio/Belal_Logo_2_9a95ec9b.png"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,500;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
