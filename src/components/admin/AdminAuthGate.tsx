@@ -40,7 +40,38 @@ export function AdminAuthGate({ children }: { children: React.ReactNode }) {
   }
 
   const targetEmail = email || authStatus?.defaultEmail || 'csebelal9@gmail.com';
+  const isReadOnlyVercel = Boolean(authStatus?.readOnlyMode);
   const needsClaim = authStatus && !authStatus.initialized && !authStatus.envConfigured;
+
+  if (isReadOnlyVercel) {
+    return (
+      <section className="min-h-screen pt-28 pb-20 bg-[#FAF8F4] flex items-center justify-center px-5">
+        <div className="w-full max-w-lg rounded-2xl bg-[#F2EFE9] border border-[#E3DFD7] p-7 sm:p-9 space-y-5">
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent)]">
+            <Lock className="w-4 h-4" aria-hidden="true" />
+            <span>Read-Only Deployment Mode</span>
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#141413]">
+            Admin CMS runs on the Express host
+          </h1>
+          <p className="text-sm text-[#5C5A55] leading-relaxed">
+            Your live Vercel deployment serves bundled portfolio data from your GitHub repository so all public pages stay fast and reliable without ephemeral disk resets.
+          </p>
+          <p className="text-sm text-[#5C5A55] leading-relaxed">
+            To edit content through the Admin CMS, launch the Express server locally or on a Node host, or push updates directly via GitHub.
+          </p>
+          <div className="pt-2 flex flex-wrap items-center gap-3">
+            <AnimatedButton to="/" variant="primary">
+              Return to Portfolio
+            </AnimatedButton>
+            <AnimatedButton to="/contact" variant="outline" showArrow={false}>
+              Contact Page
+            </AnimatedButton>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const handleClaim = async (e: React.FormEvent) => {
     e.preventDefault();

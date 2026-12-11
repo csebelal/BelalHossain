@@ -7,28 +7,12 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { FadeUp } from '@/src/components/motion/Reveal';
 import { AnimatedButton } from '@/src/components/ui/AnimatedButton';
-import { portfolioApi } from '@/src/lib/api';
+import { portfolioApi, type ContactSubmissionResponse } from '@/src/lib/api';
 import { MOTION_EASE } from '@/src/lib/motionConfig';
+import { buildContactMailtoUrl, contactSubmissionSchema } from '@/src/shared/contactSchema';
 import type { SiteSettings, SocialLink } from '@/src/types/portfolio';
 
-const contactFormSchema = z.object({
-  fullName: z.string().trim().min(2, 'Please enter your full name'),
-  email: z.string().trim().email('Please enter a valid email address'),
-  phone: z
-    .string()
-    .trim()
-    .min(6, 'Please enter a valid phone number')
-    .regex(/^[+\d\s().-]+$/, 'Phone number contains invalid characters'),
-  subject: z.string().trim().min(3, 'Please enter a brief subject'),
-  budget: z.string().min(1, 'Please select an estimated project budget'),
-  message: z.string().trim().min(10, 'Please share at least 10 characters about your initiative'),
-  acceptedTerms: z.boolean().refine((v) => v === true, {
-    message: 'You must accept the privacy and terms notice',
-  }),
-  website: z.string().optional(),
-});
-
-type ContactFormValues = z.infer<typeof contactFormSchema>;
+type ContactFormValues = z.infer<typeof contactSubmissionSchema>;
 
 const BUDGET_OPTIONS = [
   '$15k – $30k',
@@ -44,16 +28,17 @@ export function ContactSection({
   settings: SiteSettings;
   socialLinks: SocialLink[];
 }) {
-  const [submittedId, setSubmittedId] = useState<string | null>(null);
+  const [submittedResult, setSubmittedResult] = useState<ContactSubmissionResponse | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
+    getValues,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<ContactFormValues>({
-    resolver: zodResolver(contactFormSchema),
+    resolver: zodResolver(contactSubmissionSchema),
     defaultValues: {
       fullName: '',
       email: '',
@@ -61,7 +46,7 @@ export function ContactSection({
       subject: '',
       budget: '$50k – $100k',
       message: '',
-      acceptedTerms: false,
+      acceptedTerms: false as unknown as true,
       website: '',
     },
   });
@@ -73,9 +58,22 @@ export function ContactSection({
         ...values,
         acceptedTerms: true,
       });
-      setSubmittedId(result.id);
-      toast.success('Inquiry sent successfully');
-      reset();
+      setSubmittedResult(result);
+      toast.success(
+        result.deliveryMode === 'persisted'
+          ? 'Inquiry sent successfully'
+          : 'Inquiry validated — ready to send via email'
+      );
+      reset({
+        fullName: '',
+        email: '',
+        phone: '',
+        subject: '',
+        budget: '$50k – $100k',
+        message: '',
+        acceptedTerms: false as unknown as true,
+        website: '',
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to send inquiry right now.';
       setSubmitError(msg);
@@ -141,7 +139,7 @@ export function ContactSection({
           {/* Right Column: Validated Form */}
           <FadeUp delay={0.08} className="lg:col-span-7">
             <div className="rounded-2xl bg-[#F2EFE9] border border-[#E3DFD7] p-6 sm:p-10">
-              {submittedId ? (
+              {submittedResult ? (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.97 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -153,17 +151,25 @@ export function ContactSection({
                     aria-hidden="true"
                   />
                   <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#141413]">
-                    Inquiry received and logged
+                    {submittedResult.deliveryMode === 'persisted'
+                      ? 'Inquiry received and logged'
+                      : 'Inquiry validated & ready to send'}
                   </h3>
                   <p className="text-sm text-[#5C5A55] max-w-md mx-auto">
-                    Reference <span className="font-tabular text-[#141413]">{submittedId}</span> has
-                    been saved and routed to {settings.brandName}. Expect a direct response within 1
-                    business day.
+                    Reference <span className="font-tabular text-[#141413]">{submittedResult.id}</span>{' '}
+                    {submittedResult.deliveryMode === 'persisted'
+                      ? `has been saved and routed to ${settings.brandName}. Expect a direct response within 1 business day.`
+                      : `has been prepared for ${settings.brandName}. Open your email client below to send it directly to ${settings.contactEmail}.`}
                   </p>
-                  <div className="pt-4">
+                  <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
+                    {submittedResult.mailtoUrl && (
+                      <AnimatedButton href={submittedResult.mailtoUrl} variant="primary">
+                        Open in Email App
+                      </AnimatedButton>
+                    )}
                     <AnimatedButton
                       variant="outline"
-                      onClick={() => setSubmittedId(null)}
+                      onClick={() => setSubmittedResult(null)}
                       showArrow={false}
                     >
                       Send Another Inquiry
@@ -309,13 +315,21 @@ export function ContactSection({
                       className="rounded-lg border border-red-300 bg-red-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-800"
                     >
                       <span>{submitError}</span>
-                      <button
-                        type="submit"
-                        className="inline-flex items-center gap-1.5 font-semibold underline cursor-pointer shrink-0"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Retry</span>
-                      </button>
+                      <div className="flex items-center gap-4 shrink-0">
+                        <a
+                          href={buildContactMailtoUrl(settings.contactEmail, getValues())}
+                          className="font-semibold underline hover:text-red-950"
+                        >
+                          Email Directly
+                        </a>
+                        <button
+                          type="submit"
+                          className="inline-flex items-center gap-1.5 font-semibold underline cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Retry</span>
+                        </button>
+                      </div>
                     </div>
                   )}
 

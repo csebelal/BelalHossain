@@ -19,6 +19,14 @@ import {
   verifyPassword,
 } from './server/db.ts';
 import {
+  getPublicBlogPostBySlug,
+  getPublicBootstrapPayload,
+  getPublicProjectBySlug,
+  getPublicServiceBySlug,
+  queryPublicBlogPosts,
+  queryPublicProjects,
+} from './src/shared/portfolioSeed.ts';
+import {
   blogPostInputSchema,
   categoryInputSchema,
   clientLogoInputSchema,
@@ -152,143 +160,67 @@ async function startServer() {
   // ---------------------------------------------------------------------------
   app.get('/api/public/bootstrap', (_req, res) => {
     const db = readDb();
-    res.json({
-      settings: db.siteSettings,
-      services: db.services
-        .filter((s) => s.published)
-        .sort((a, b) => a.order - b.order),
-      skills: [...db.skills].sort((a, b) => a.order - b.order),
-      projects: db.projects
-        .filter((p) => p.published)
-        .sort((a, b) => a.order - b.order),
-      testimonials: db.testimonials
-        .filter((t) => t.published)
-        .sort((a, b) => a.order - b.order),
-      blogPosts: db.blogPosts
-        .filter((b) => b.status === 'published')
-        .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)),
-      categories: db.categories,
-      clientLogos: db.clientLogos
-        .filter((l) => l.enabled)
-        .sort((a, b) => a.order - b.order),
-      socialLinks: [...db.socialLinks].sort((a, b) => a.order - b.order),
-    });
+    res.json(getPublicBootstrapPayload(db));
   });
 
   app.get('/api/public/projects', (req, res) => {
     const db = readDb();
-    const category = String(req.query.category || 'all').trim().toLowerCase();
-    const search = String(req.query.search || '').trim().toLowerCase();
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 12));
-
-    let items = db.projects
-      .filter((p) => p.published)
-      .sort((a, b) => a.order - b.order);
-
-    if (category && category !== 'all') {
-      items = items.filter((p) => p.category.toLowerCase() === category);
-    }
-    if (search) {
-      items = items.filter(
-        (p) =>
-          p.title.toLowerCase().includes(search) ||
-          p.summary.toLowerCase().includes(search) ||
-          p.technologies.some((t) => t.toLowerCase().includes(search))
-      );
-    }
-
-    const total = items.length;
-    const totalPages = Math.max(1, Math.ceil(total / limit));
-    const offset = (page - 1) * limit;
-    res.json({
-      items: items.slice(offset, offset + limit),
-      total,
-      page,
-      totalPages,
-    });
+    res.json(
+      queryPublicProjects(
+        {
+          category: String(req.query.category || 'all'),
+          search: String(req.query.search || ''),
+          page: Number(req.query.page) || 1,
+          limit: Number(req.query.limit) || 12,
+        },
+        db
+      )
+    );
   });
 
   app.get('/api/public/projects/:slug', (req, res) => {
     const db = readDb();
-    const published = db.projects
-      .filter((p) => p.published)
-      .sort((a, b) => a.order - b.order);
-    const idx = published.findIndex((p) => p.slug === req.params.slug);
-    if (idx === -1) {
+    const result = getPublicProjectBySlug(req.params.slug, db);
+    if (!result) {
       res.status(404).json({ error: 'Project not found' });
       return;
     }
-
-    const project = published[idx];
-    const prevProject = idx > 0 ? published[idx - 1] : null;
-    const nextProject = idx < published.length - 1 ? published[idx + 1] : null;
-    const related = published
-      .filter((p) => p.id !== project.id)
-      .slice(0, 2);
-
-    res.json({ project, prevProject, nextProject, related });
+    res.json(result);
   });
 
   app.get('/api/public/services/:slug', (req, res) => {
     const db = readDb();
-    const published = db.services
-      .filter((s) => s.published)
-      .sort((a, b) => a.order - b.order);
-    const service = published.find((s) => s.slug === req.params.slug);
-    if (!service) {
+    const result = getPublicServiceBySlug(req.params.slug, db);
+    if (!result) {
       res.status(404).json({ error: 'Service not found' });
       return;
     }
-    res.json({ service, allServices: published });
+    res.json(result);
   });
 
   app.get('/api/public/blog', (req, res) => {
     const db = readDb();
-    const category = String(req.query.category || 'all').trim().toLowerCase();
-    const search = String(req.query.search || '').trim().toLowerCase();
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 9));
-
-    let items = db.blogPosts
-      .filter((b) => b.status === 'published')
-      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-
-    if (category && category !== 'all') {
-      items = items.filter((b) => b.category.toLowerCase() === category);
-    }
-    if (search) {
-      items = items.filter(
-        (b) =>
-          b.title.toLowerCase().includes(search) ||
-          b.excerpt.toLowerCase().includes(search) ||
-          b.content.toLowerCase().includes(search)
-      );
-    }
-
-    const total = items.length;
-    const totalPages = Math.max(1, Math.ceil(total / limit));
-    const offset = (page - 1) * limit;
-    res.json({
-      items: items.slice(offset, offset + limit),
-      total,
-      page,
-      totalPages,
-    });
+    res.json(
+      queryPublicBlogPosts(
+        {
+          category: String(req.query.category || 'all'),
+          search: String(req.query.search || ''),
+          page: Number(req.query.page) || 1,
+          limit: Number(req.query.limit) || 9,
+        },
+        db
+      )
+    );
   });
 
   app.get('/api/public/blog/:slug', (req, res) => {
     const db = readDb();
-    const published = db.blogPosts
-      .filter((b) => b.status === 'published')
-      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-    const post = published.find((b) => b.slug === req.params.slug);
-    if (!post) {
+    const result = getPublicBlogPostBySlug(req.params.slug, db);
+    if (!result) {
       res.status(404).json({ error: 'Article not found' });
       return;
     }
-    const related = published.filter((b) => b.id !== post.id).slice(0, 2);
-    res.json({ post, related });
+    res.json(result);
   });
 
   // ---------------------------------------------------------------------------
@@ -348,6 +280,7 @@ async function startServer() {
     res.status(201).json({
       status: 'received',
       id: created.id,
+      deliveryMode: 'persisted',
       message: 'Your inquiry has been saved and routed to Md Belal Hossain.',
     });
   });

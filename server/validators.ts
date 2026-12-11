@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export { contactSubmissionSchema } from '../src/shared/contactSchema.ts';
 
 export function isSafeUrl(val: string): boolean {
   if (!val) return true;
@@ -27,24 +28,6 @@ export function sanitizeSlug(input: string): string {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 }
-
-export const contactSubmissionSchema = z.object({
-  fullName: z.string().trim().min(2, 'Full name is required').max(120),
-  email: z.string().trim().email('Please enter a valid email address').max(180),
-  phone: z
-    .string()
-    .trim()
-    .min(6, 'Please enter a valid phone number')
-    .max(40)
-    .regex(/^[+\d\s().-]+$/, 'Phone number contains invalid characters'),
-  subject: z.string().trim().min(3, 'Subject is required').max(160),
-  budget: z.string().trim().min(1, 'Please select a project budget').max(80),
-  message: z.string().trim().min(10, 'Message must be at least 10 characters').max(4000),
-  acceptedTerms: z.literal(true, {
-    message: 'Please accept the terms and privacy notice',
-  }),
-  website: z.string().max(120).optional(), // Honeypot field
-});
 
 export const projectInputSchema = z.object({
   title: z.string().trim().min(2).max(160),
